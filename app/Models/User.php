@@ -6,11 +6,11 @@ namespace App\Models;
 use App\Models\ActivityLog;
 use App\Models\Location;
 use App\Models\LoginHistory;
+use App\Models\Notification;
 use App\Models\RefreshToken;
 use App\Models\Vehicle;
 use App\Traits\BelongsToCompany;
 use Database\Factories\UserFactory;
-use Faker\Provider\th_TH\Company;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -18,13 +18,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 
 
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, HasApiTokens, SoftDeletes
-     ,  BelongsToCompany;
+     ,  BelongsToCompany, HasUuids;
 
     /**
      * The attributes that are mass assignable.
@@ -64,7 +65,7 @@ class User extends Authenticatable
     }
     public function company(): BelongsTo
     {
-        return $this->belongsTo(Company::class);
+        return $this->belongsTo(\App\Models\Company::class);
     }
 
     public function vehicle()
@@ -88,6 +89,15 @@ class User extends Authenticatable
     {
         return $this->hasMany(ActivityLog::class);
     }
+
+    /**
+     * Get the notifications for the user, isolated by company.
+     */
+    public function notifications()
+    {
+        return $this->morphMany(Notification::class, 'notifiable');
+    }
+
     public function hasRole(string $role): bool
     {
         return $this->role === $role;

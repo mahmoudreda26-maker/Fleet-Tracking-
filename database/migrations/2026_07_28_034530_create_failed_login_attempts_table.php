@@ -12,12 +12,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('failed_login_attempts', function (Blueprint $table) {
-            $table->id();
-            $table->string('email')->index();
-            $table->ipAddress('ip_address')->index();
-            $table->text('user_agent');
-            $table->string('reason');
-            $table->dateTime('attempted_at');
+            $table->uuid('id')->primary();
+            $table->string('email');
+            $table->string('ip_address')->nullable();
+            $table->string('user_agent')->nullable();
+            $table->string('reason')->nullable();
+            $table->timestamp('attempted_at');
+            $table->timestamps();
         });
     }
 

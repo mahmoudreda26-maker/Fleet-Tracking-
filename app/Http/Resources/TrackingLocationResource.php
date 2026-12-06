@@ -28,8 +28,16 @@ class TrackingLocationResource extends JsonResource
                 'accuracy' => $this->accuracy,
                 'speed' => $this->speed,
                 'heading' => $this->heading,
+                'type' => $this->type,
                 'created_at' => $this->created_at?->toISOString(),
             ],
+            'company' => $this->whenLoaded('company', function () {
+                return [
+                    'id'   => $this->company->id,
+                    'name' => $this->company->name,
+                    'slug' => $this->company->slug,
+                ];
+            }),
         ];
     }
 }

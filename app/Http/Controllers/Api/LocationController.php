@@ -21,15 +21,25 @@ class LocationController extends Controller
         LocationRequest $request,
         TrackingService $trackingService
     ) {
+        $data = $request->validated();
+
+        // Ensure session_id is passed through even if not in validated (sometimes)
+        if (!isset($data['session_id'])) {
+            $data['session_id'] = $request->input('session_id');
+        }
+
         $location = $trackingService->updateAndBroadcastLocation(
             $request->user(),
-            $request->validated()
+            $data
         );
+
+        $statusCode = $trackingService->wasDuplicate ? 200 : 201;
+        $message = $trackingService->wasDuplicate ? 'Location already synced.' : 'Operation successful';
 
         return $this->success(
             new LocationResource($location),
-            'Operation successful',
-            201
+            $message,
+            $statusCode
         );
     }
 
@@ -48,8 +58,11 @@ class LocationController extends Controller
 
         $locations = $locationService->history($data);
 
-        return $this->success(
-            LocationResource::collection($locations),
+        return $this->cursorPaginated(
+            $locations,
+            LocationResource::collection(
+                collect($locations->items())
+            )->resolve($request),
             'Location history retrieved successfully.'
         );
     }

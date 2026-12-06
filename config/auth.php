@@ -44,9 +44,14 @@ return [
         ],
 
         'api' => [
-        'driver' => 'sanctum',
-        'provider' => 'users',
-    ],
+            'driver' => 'sanctum',
+            'provider' => 'users',
+        ],
+
+        'sanctum' => [
+            'driver' => 'sanctum',
+            'provider' => 'users',
+        ],
     ],
 
     /*

@@ -7,24 +7,26 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class LocationHistoryRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
-            'vehicle_id' => 'required|exists:vehicles,id',
-            'date' => 'required|date',
+            'vehicle_id' => ['required', 'uuid', 'exists:vehicles,id'],
+            'date' => ['required', 'date'],
+            'cursor' => ['nullable', 'string'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ];
+    }
+
+    public function validated($keys = null)
+    {
+        $validated = parent::validated($keys);
+        unset($validated['company_id']);
+
+        return $validated;
     }
 }

@@ -9,10 +9,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 
 class Vehicle extends Model
 {
-    use BelongsToCompany;
+    use HasFactory, BelongsToCompany, HasUuids;
     
     protected $fillable = [
         'user_id',
@@ -21,6 +23,9 @@ class Vehicle extends Model
         'type',
         'status',
         'year',
+        'last_heartbeat_at',
+        'is_offline',
+        'offline_notified_at',
     ];
 
     public function user()
@@ -56,5 +61,58 @@ class Vehicle extends Model
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
+    }
+
+    /**
+     * تحديد ما إذا كانت المركبة متصلة بالإنترنت بناءً على آخر Heartbeat.
+     * تُعتبر المركبة متصلة إذا كان آخر Heartbeat خلال فترة المهلة (دقائق).
+     */
+    public function isOnline(int $timeoutMinutes = 5): bool
+    {
+        if (!$this->last_heartbeat_at) {
+            return false;
+        }
+
+        return $this->last_heartbeat_at->gte(now()->subMinutes($timeoutMinutes));
+    }
+
+    /**
+     * تحديث وقت最後 Heartbeat للمركبة.
+     */
+    public function recordHeartbeat(): void
+    {
+        $this->update([
+            'last_heartbeat_at' => now(),
+        ]);
+    }
+
+    /**
+     * تحديد المركبة كغير متصلة وحفظ الحالة في قاعدة البيانات.
+     */
+    public function markAsOffline(): void
+    {
+        $this->update([
+            'is_offline' => true,
+            'offline_notified_at' => now(),
+        ]);
+    }
+
+    /**
+     * تحديد المركبة كمتصلة وإزالة حالة الانقطاع.
+     */
+    public function markAsOnline(): void
+    {
+        $this->update([
+            'is_offline' => false,
+            'offline_notified_at' => null,
+        ]);
+    }
+
+    /**
+     * التحقق مما إذا كانت المركبة قد أُبلغ عن انقطاعها بالفعل.
+     */
+    public function wasOfflineNotified(): bool
+    {
+        return $this->is_offline && $this->offline_notified_at !== null;
     }
 }

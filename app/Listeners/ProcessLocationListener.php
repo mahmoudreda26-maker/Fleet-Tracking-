@@ -9,20 +9,13 @@ use Illuminate\Queue\InteractsWithQueue;
 
 class ProcessLocationListener
 {
-    /**
-     * Create the event listener.
-     */
     public function __construct()
     {
         //
     }
 
-    /**
-     * Handle the event.
-     */
     public function handle(LocationUpdated $event): void
     {
-        // Dispatch the job to process the location
-        ProcessLocationJob::dispatch($event->location);
+        ProcessLocationJob::dispatch($event->locationId, $event->companyId);
     }
 }

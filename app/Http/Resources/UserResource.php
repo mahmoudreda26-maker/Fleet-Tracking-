@@ -21,6 +21,13 @@ class UserResource extends JsonResource
             'phone' => $this->phone,
             'role' => $this->role,
             'vehicle_id' => $this->vehicle?->id,
+            'company' => $this->whenLoaded('company', function () {
+                return [
+                    'id' => $this->company->id,
+                    'name' => $this->company->name,
+                    'slug' => $this->company->slug,
+                ];
+            }),
         ];
     }
 }

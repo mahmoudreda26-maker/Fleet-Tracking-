@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Company\CompanyContext;
 use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,10 @@ use Illuminate\Http\Request;
 
 class ActivityLogService
 {
+    public function __construct(
+        protected CompanyContext $companyContext
+    ) {}
+
     public function log(
         User $user,
         Model $subject,
@@ -19,6 +24,7 @@ class ActivityLogService
     ): ActivityLog {
         return ActivityLog::create([
             'user_id'     => $user->id,
+            'company_id'  => $this->companyContext->id(),
             'subject_type'=> $subject::class,
             'subject_id'  => $subject->getKey(),
             'event'       => $event,
@@ -30,13 +36,22 @@ class ActivityLogService
 
     public function getAll(int $perPage = 15): LengthAwarePaginator
     {
-        return ActivityLog::with(['user', 'subject'])
+        $companyId = $this->companyContext->id();
+
+        return ActivityLog::where('company_id', $companyId)
+            ->with(['user', 'subject'])
             ->latest()
             ->paginate($perPage);
     }
 
     public function show(ActivityLog $activityLog): ActivityLog
     {
+        $companyId = $this->companyContext->id();
+
+        if ($activityLog->company_id !== $companyId) {
+            abort(404);
+        }
+
         return $activityLog->load(['user', 'subject']);
     }
 }

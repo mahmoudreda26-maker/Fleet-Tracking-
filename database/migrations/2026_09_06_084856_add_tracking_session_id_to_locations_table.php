@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('locations', function (Blueprint $table) {
-            $table->foreignId('tracking_session_id')
+            $table->uuid('tracking_session_id')
                 ->nullable()
                 ->after('vehicle_id')
                 ->constrained('tracking_sessions')

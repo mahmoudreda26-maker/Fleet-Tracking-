@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\ActivityLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DriverController;
 use App\Http\Controllers\Api\FailedLoginAttemptController;
+use App\Http\Controllers\Api\HeartbeatController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\LoginHistoryController;
 use App\Http\Controllers\Api\NotificationController;
@@ -18,7 +19,10 @@ Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:login');
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/refresh', [AuthController::class, 'refresh'])
+        ->middleware('throttle:login');
+
+    Route::middleware(['auth:sanctum', 'ensure.company'])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
     });
@@ -26,7 +30,7 @@ Route::prefix('auth')->group(function () {
 
 
 // Manager Routes
-Route::middleware(['auth:sanctum', 'role:manager'])->group(function () {
+Route::middleware(['auth:sanctum', 'ensure.company', 'role:manager'])->group(function () {
 
     // Activity Logs
     Route::get('/activity-logs', [ActivityLogController::class, 'index']);
@@ -38,11 +42,10 @@ Route::middleware(['auth:sanctum', 'role:manager'])->group(function () {
     // Vehicles Management
     Route::get('vehicles/live', [VehicleController::class, 'live']);
 
-    Route::apiResource('vehicles', VehicleController::class)
-        ->whereNumber('vehicle');
+    Route::apiResource('vehicles', VehicleController::class);
 
     Route::patch('vehicles/{id}/assign', [VehicleController::class, 'assignDriver'])
-        ->whereNumber('id');
+        ->whereUuid('id');
 
     // Tracking Sessions
     Route::get('/tracking-sessions', [TrackingSessionController::class, 'index']);
@@ -53,7 +56,7 @@ Route::middleware(['auth:sanctum', 'role:manager'])->group(function () {
     Route::get('/vehicles/latest-locations', [LocationController::class, 'latestLocations']);
 
     Route::get('/vehicles/{vehicle}/latest-location', [LocationController::class, 'latest'])
-        ->whereNumber('vehicle');
+        ->whereUuid('vehicle');
 
     // Login History
     Route::get('/login-history', [LoginHistoryController::class, 'index']);
@@ -76,15 +79,21 @@ Route::middleware(['auth:sanctum', 'role:manager'])->group(function () {
 
 
 // Driver Routes
-Route::middleware(['auth:sanctum', 'role:driver'])->group(function () {
+Route::middleware(['auth:sanctum', 'ensure.company', 'role:driver'])->group(function () {
 
     // Tracking Sessions
     Route::post('/tracking-sessions/start', [TrackingSessionController::class, 'start']);
     Route::post('/tracking-sessions/end', [TrackingSessionController::class, 'end']);
+    Route::post('/tracking-sessions/recover', [TrackingSessionController::class, 'recover']);
     Route::get('/tracking-sessions/active', [TrackingSessionController::class, 'active']);
 
+    // Heartbeat
+    Route::post('/heartbeat', HeartbeatController::class);
+
     // Locations
-    Route::post('/locations', [LocationController::class, 'store']);
+    Route::post('/locations', [LocationController::class, 'store'])
+        ->middleware('throttle:location-submit');
     Route::get('/locations/history', [LocationController::class, 'history']);
-    Route::post('/locations/sync', [LocationController::class, 'sync']);
+    Route::post('/locations/sync', [LocationController::class, 'sync'])
+        ->middleware('throttle:location-sync');
 });

@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class SyncLocationsRequest extends FormRequest
 {
@@ -24,6 +26,19 @@ class SyncLocationsRequest extends FormRequest
             'locations.*.client_uuid' => [
                 'required',
                 'uuid',
+            ],
+
+            'locations.*.session_id' => [
+                'sometimes',
+                'string',
+                'uuid',
+                Rule::exists('tracking_sessions', 'id'),
+            ],
+
+            'locations.*.type' => [
+                'sometimes',
+                'string',
+                Rule::in(['normal', 'stop', 'departure']),
             ],
 
             'locations.*.latitude' => [
@@ -53,13 +68,22 @@ class SyncLocationsRequest extends FormRequest
                 'nullable',
                 'numeric',
                 'min:0',
+                'max:100',
             ],
 
             'locations.*.heading' => [
                 'nullable',
                 'numeric',
-                'between:0,360',
+                'between:0,359.99',
             ],
         ];
+    }
+
+    public function validated($keys = null)
+    {
+        $validated = parent::validated($keys);
+        unset($validated['company_id']);
+
+        return $validated;
     }
 }

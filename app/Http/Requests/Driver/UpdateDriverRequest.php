@@ -36,4 +36,12 @@ class UpdateDriverRequest extends FormRequest
             'is_active' => 'sometimes|boolean',
         ];
     }
+
+    public function validate($keys = null)
+    {
+        $validated = parent::validated($keys);
+        unset($validated['company_id']);
+
+        return $validated;
+    }
 }

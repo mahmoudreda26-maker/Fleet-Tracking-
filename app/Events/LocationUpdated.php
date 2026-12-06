@@ -2,8 +2,6 @@
 
 namespace App\Events;
 
-use App\Http\Resources\TrackingResource;
-use App\Models\Location;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
@@ -13,17 +11,48 @@ class LocationUpdated implements ShouldBroadcastNow
 {
     use Dispatchable, SerializesModels;
 
-    public $location;
+    public string $locationId;
+    public string $sessionId;
+    public string $companyId;
+    public string $driverId;
+    public string $vehicleId;
+    public float $latitude;
+    public float $longitude;
+    public ?float $accuracy;
+    public ?float $speed;
+    public ?float $heading;
+    public string $recordedAt;
 
-    public function __construct(Location $location)
-    {
-        $this->location = $location;
+    public function __construct(
+        string $locationId,
+        string $sessionId,
+        string $companyId,
+        string $driverId,
+        string $vehicleId,
+        float $latitude,
+        float $longitude,
+        ?float $accuracy,
+        ?float $speed,
+        ?float $heading,
+        string $recordedAt
+    ) {
+        $this->locationId = $locationId;
+        $this->sessionId = $sessionId;
+        $this->companyId = $companyId;
+        $this->driverId = $driverId;
+        $this->vehicleId = $vehicleId;
+        $this->latitude = $latitude;
+        $this->longitude = $longitude;
+        $this->accuracy = $accuracy;
+        $this->speed = $speed;
+        $this->heading = $heading;
+        $this->recordedAt = $recordedAt;
     }
 
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('vehicles'),
+            new PrivateChannel('vehicles.' . $this->companyId),
         ];
     }
 
@@ -35,7 +64,17 @@ class LocationUpdated implements ShouldBroadcastNow
     public function broadcastWith(): array
     {
         return [
-            'location' => new TrackingResource($this->location),
+            'location_id' => $this->locationId,
+            'session_id' => $this->sessionId,
+            'company_id' => $this->companyId,
+            'driver_id' => $this->driverId,
+            'vehicle_id' => $this->vehicleId,
+            'latitude' => $this->latitude,
+            'longitude' => $this->longitude,
+            'accuracy' => $this->accuracy,
+            'speed' => $this->speed,
+            'heading' => $this->heading,
+            'recorded_at' => $this->recordedAt,
         ];
     }
 }

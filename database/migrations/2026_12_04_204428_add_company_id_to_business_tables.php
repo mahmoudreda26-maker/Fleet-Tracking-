@@ -10,16 +10,18 @@ return new class extends Migration
     {
         // Users
         Schema::table('users', function (Blueprint $table) {
-            $table->foreignId('company_id')
+            $table->uuid('company_id')
                 ->after('id')
+                ->nullable()
                 ->constrained('companies')
                 ->restrictOnDelete();
         });
 
         // Vehicles
         Schema::table('vehicles', function (Blueprint $table) {
-            $table->foreignId('company_id')
+            $table->uuid('company_id')
                 ->after('id')
+                ->nullable()
                 ->constrained('companies')
                 ->restrictOnDelete();
 
@@ -34,32 +36,36 @@ return new class extends Migration
 
         // Tracking Sessions
         Schema::table('tracking_sessions', function (Blueprint $table) {
-            $table->foreignId('company_id')
+            $table->uuid('company_id')
                 ->after('id')
+                ->nullable()
                 ->constrained('companies')
                 ->restrictOnDelete();
         });
 
         // Locations
         Schema::table('locations', function (Blueprint $table) {
-            $table->foreignId('company_id')
+            $table->uuid('company_id')
                 ->after('id')
+                ->nullable()
                 ->constrained('companies')
                 ->restrictOnDelete();
         });
 
         // Notifications
         Schema::table('notifications', function (Blueprint $table) {
-            $table->foreignId('company_id')
+            $table->uuid('company_id')
                 ->after('id')
+                ->nullable()
                 ->constrained('companies')
                 ->restrictOnDelete();
         });
 
         // Activity Logs
         Schema::table('activity_logs', function (Blueprint $table) {
-            $table->foreignId('company_id')
+            $table->uuid('company_id')
                 ->after('id')
+                ->nullable()
                 ->constrained('companies')
                 ->restrictOnDelete();
         });

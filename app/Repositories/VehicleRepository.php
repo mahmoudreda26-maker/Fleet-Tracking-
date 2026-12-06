@@ -3,22 +3,27 @@
 namespace App\Repositories;
 
 use App\Models\Vehicle;
-use Illuminate\Support\Facades\DB;
 
 class VehicleRepository
 {
     public function getAllVehicles()
     {
-        return Vehicle::with('driver')->latest()->get();
+        return Vehicle::with(['driver', 'company'])
+            ->latest()
+            ->get();
     }
+
     public function getVehicleById(string $id): ?Vehicle
     {
-        return Vehicle::with('driver')->find($id);
+        return Vehicle::with(['driver', 'company'])
+            ->find($id);
     }
+
     public function createVehicle(array $data): Vehicle
     {
         return Vehicle::create($data);
     }
+
     public function updateVehicle(string $id, array $data): bool
     {
         $vehicle = Vehicle::find($id);
@@ -27,6 +32,7 @@ class VehicleRepository
         }
         return $vehicle->update($data);
     }
+
     public function deleteVehicle(string $id): bool
     {
         $vehicle = Vehicle::find($id);
@@ -35,8 +41,6 @@ class VehicleRepository
         }
         return $vehicle->delete();
     }
-
-
 
     public function assignDriver(
         string $vehicleId,
@@ -54,10 +58,10 @@ class VehicleRepository
         return $vehicle->load('driver');
     }
 
-
-
     public function getLiveLocations()
     {
-        return Vehicle::with(['driver', 'latestLocation'])->where('status', 'active')->get();
+        return Vehicle::with(['driver', 'latestLocation'])
+            ->where('status', 'active')
+            ->get();
     }
 }

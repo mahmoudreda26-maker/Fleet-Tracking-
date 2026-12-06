@@ -33,6 +33,13 @@ class TrackingResource extends JsonResource
                 'heading' => $this->heading,
                 'recorded_at' => $this->recorded_at,
             ],
+            'company' => $this->whenLoaded('company', function () {
+                return [
+                    'id'   => $this->company->id,
+                    'name' => $this->company->name,
+                    'slug' => $this->company->slug,
+                ];
+            }),
         ];
     }
 }

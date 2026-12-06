@@ -13,9 +13,9 @@ return new class extends Migration
  public function up(): void
     {
         Schema::create('activity_logs', function (Blueprint $table) {
-            $table->id();
-            $table->foreignIdFor(User::class)->constrained();
-            $table->morphs('subject');
+            $table->uuid('id')->primary();
+            $table->uuid('user_id')->constrained('users');
+            $table->uuidMorphs('subject');
             $table->string('event');
             $table->text('description')->nullable();
             $table->ipAddress('ip_address')->index();

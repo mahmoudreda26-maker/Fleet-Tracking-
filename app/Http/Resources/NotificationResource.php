@@ -15,6 +15,13 @@ class NotificationResource extends JsonResource
             'data' => $this->data,
             'read_at' => $this->read_at,
             'created_at' => $this->created_at,
+            'company' => $this->whenLoaded('company', function () {
+                return [
+                    'id'   => $this->company->id,
+                    'name' => $this->company->name,
+                    'slug' => $this->company->slug,
+                ];
+            }),
         ];
     }
 }
