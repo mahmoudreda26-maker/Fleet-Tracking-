@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\TrackingSessionIndexRequest;
 use App\Http\Requests\TrackingSessionRequest;
 use App\Http\Resources\TrackingLocationResource;
 use App\Http\Resources\TrackingResource;
@@ -41,10 +42,19 @@ class TrackingSessionController extends Controller
         );
     }
 
-    public function end(Request $request): JsonResponse
+    public function end(
+        TrackingSessionRequest $request
+    ): JsonResponse
     {
+        $validated = $request->validated();
+
         $session = $this->trackingSessionService->end(
-            $request->user()
+            $validated['session_id'] ?? '',
+            $request->user(),
+            $validated['ended_at'] ?? null,
+            $validated['end_request_id'] ?? null,
+            $validated['tracking_instance_id'] ?? null,
+            $validated['instance_secret'] ?? null
         );
 
         return $this->success(
@@ -55,6 +65,28 @@ class TrackingSessionController extends Controller
                 ])
             ),
             'Tracking session ended successfully.'
+        );
+    }
+
+    public function recover(
+        TrackingSessionRequest $request
+    ): JsonResponse {
+        $validated = $request->validated();
+
+        $session = $this->trackingSessionService->recoverTrackingSession(
+            $request->user(),
+            $validated['new_tracking_instance_id'],
+            $validated['new_instance_secret']
+        );
+
+        return $this->success(
+            new TrackingSessionResource(
+                $session->load([
+                    'driver',
+                    'vehicle',
+                ])
+            ),
+            'Tracking session recovered successfully.'
         );
     }
 
@@ -82,12 +114,21 @@ class TrackingSessionController extends Controller
         );
     }
 
-    public function index(): JsonResponse
+    public function index(TrackingSessionIndexRequest $request): JsonResponse
     {
-        $sessions = $this->trackingSessionService->getAll();
+        $perPage = (int) $request->validated('per_page') ?? 50;
+        $cursor = $request->validated('cursor') ?? null;
 
-        return $this->success(
-            TrackingSessionResource::collection($sessions),
+        $sessions = $this->trackingSessionService->getAll(
+            $perPage,
+            $cursor
+        );
+
+        return $this->cursorPaginated(
+            $sessions,
+            TrackingSessionResource::collection(
+                collect($sessions->items())
+            )->resolve($request),
             'Tracking sessions retrieved successfully.'
         );
     }

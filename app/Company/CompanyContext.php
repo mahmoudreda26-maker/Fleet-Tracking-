@@ -4,14 +4,14 @@ namespace App\Company;
 
 class CompanyContext
 {
-    private ?int $companyId = null;
+    private ?string $companyId = null;
 
-    public function set(int $companyId): void
+    public function set(string $companyId): void
     {
         $this->companyId = $companyId;
     }
 
-    public function id(): ?int
+    public function id(): ?string
     {
         return $this->companyId;
     }

@@ -2,59 +2,52 @@
 
 namespace Database\Seeders;
 
+use App\Models\Company;
 use App\Models\Vehicle;
+use App\Company\CompanyContext;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class VehicleSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
+    use WithoutModelEvents;
 
     public function run(): void
     {
-        Vehicle::insert([
-            [
-                'user_id' => 2,
-                'plate_number' => 'ABC123',
-                'model' => 'Toyota Hiace',
-                'type' => 'van',
-                'status' => 'active',
-                'year' => 2022,
-            ],
-            [
-                'user_id' => 3,
-                'plate_number' => 'DEF456',
-                'model' => 'Hyundai H100',
-                'type' => 'truck',
-                'status' => 'idle',
-                'year' => 2021,
-            ],
-            [
-                'user_id' => 4,
-                'plate_number' => 'GHI789',
-                'model' => 'Suzuki',
-                'type' => 'motorcycle',
-                'status' => 'offline',
-                'year' => 2020,
-            ],
-            [
-                'user_id' => null,
-                'plate_number' => 'JKL111',
-                'model' => 'Toyota Corolla',
-                'type' => 'car',
-                'status' => 'idle',
-                'year' => 2023,
-            ],
-            [
-                'user_id' => 3,
-                'plate_number' => 'MNO222',
-                'model' => 'Nissan Urvan',
-                'type' => 'van',
-                'status' => 'active',
-                'year' => 2024,
-            ],
-        ]);
+        $companies = Company::all();
+
+        foreach ($companies as $company) {
+            app(CompanyContext::class)->set($company->id);
+
+            try {
+                $plateNumbers = [
+                    $company->slug === 'company-a' ? 'A-001' : 'B-001',
+                    $company->slug === 'company-a' ? 'A-002' : 'B-002',
+                    $company->slug === 'company-a' ? 'A-003' : 'B-003',
+                ];
+
+                foreach ($plateNumbers as $index => $plateNumber) {
+                    // تجاوز Global Scope للبحث عن المركبات الموجودة
+                    $vehicle = Vehicle::withoutGlobalScopes()->where('plate_number', $plateNumber)->first();
+                    if (!$vehicle) {
+                        Vehicle::create([
+                            'company_id' => $company->id,
+                            'user_id' => null,
+                            'plate_number' => $plateNumber,
+                            'model' => 'Model ' . ($index + 1),
+                            'type' => ['truck', 'van', 'car'][$index % 3],
+                            'status' => 'idle',
+                            'year' => 2023,
+                        ]);
+                    } else {
+                        if (!$vehicle->company_id) {
+                            $vehicle->update(['company_id' => $company->id]);
+                        }
+                    }
+                }
+            } finally {
+                app(CompanyContext::class)->clear();
+            }
+        }
     }
 }

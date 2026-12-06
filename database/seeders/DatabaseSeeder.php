@@ -2,9 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Location;
-use App\Models\User;
-use App\Models\Vehicle;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -18,9 +15,14 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-         UserSeeder::class,
-        //  LocationSeeder::class,
-         VehicleSeeder::class,
+            UserSeeder::class,
+            VehicleSeeder::class,
+            TrackingSessionSeeder::class,
+            LocationSeeder::class,
+            NotificationSeeder::class,
+            ActivityLogSeeder::class,
+            LoginHistorySeeder::class,
+            FailedLoginAttemptSeeder::class,
         ]);
     }
 }

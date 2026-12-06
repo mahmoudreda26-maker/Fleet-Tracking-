@@ -9,13 +9,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('tracking_sessions', function (Blueprint $table) {
-            $table->id();
+            $table->uuid('id')->primary();
 
-            $table->foreignId('driver_id')
+            $table->uuid('driver_id')
                 ->constrained('users')
                 ->restrictOnDelete();
 
-            $table->foreignId('vehicle_id')
+            $table->uuid('vehicle_id')
                 ->constrained('vehicles')
                 ->cascadeOnDelete();
 

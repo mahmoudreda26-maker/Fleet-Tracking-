@@ -4,9 +4,17 @@ use App\Models\User;
 use Illuminate\Support\Facades\Broadcast;
 
 Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
-    return (int) $user->id === (int) $id;
+    return (string) $user->id === (string) $id;
 });
 
-Broadcast::channel('vehicles', function (User $user) {
-    return $user->hasRole('manager');
+/**
+ * قناة المركبات معزولة حسب الشركة.
+ * يمكن لمدير الشركة فقط الاشتراك في قناة مركبات شركته.
+ */
+Broadcast::channel('vehicles.{companyId}', function (User $user, $companyId) {
+    if (!$user->hasRole('manager')) {
+        return false;
+    }
+
+    return (string) $user->company_id === (string) $companyId;
 });

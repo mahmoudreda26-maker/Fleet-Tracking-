@@ -6,7 +6,6 @@ use App\Events\VehicleAssigned;
 use App\Models\Vehicle;
 use App\Repositories\VehicleRepository;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 
 class VehicleService
 {
@@ -22,8 +21,6 @@ class VehicleService
             $data['user_id'] = $data['driver_id'];
             unset($data['driver_id']);
         }
-
-        $data['id'] = (string) Str::uuid();
 
         $vehicle = $this->vehicleRepository->createVehicle($data);
 

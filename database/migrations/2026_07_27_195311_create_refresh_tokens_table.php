@@ -12,10 +12,10 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('refresh_tokens', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
-            $table->string('token')->unique();
-            $table->dateTime('expires_at');
+            $table->uuid('id')->primary();
+            $table->uuid('user_id')->constrained('users')->restrictOnDelete();
+            $table->string('token');
+            $table->timestamp('expires_at');
             $table->timestamp('revoked_at')->nullable();
             $table->timestamps();
         });

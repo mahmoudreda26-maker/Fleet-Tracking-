@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\NotificationResource;
+use App\Models\Notification;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,10 +12,12 @@ use Illuminate\Http\Request;
 class NotificationController extends Controller
 {
     use ApiResponse;
+
     public function index(Request $request): JsonResponse
     {
-        $notifications = $request->user()
-            ->notifications()
+        $notifications = Notification::where('notifiable_type', auth()->user()?->getMorphClass())
+            ->where('notifiable_id', auth()->user()->id)
+            ->with('company')
             ->latest()
             ->get();
 
@@ -26,8 +29,10 @@ class NotificationController extends Controller
 
     public function unread(Request $request): JsonResponse
     {
-        $notifications = $request->user()
-            ->unreadNotifications()
+        $notifications = Notification::where('notifiable_type', auth()->user()?->getMorphClass())
+            ->where('notifiable_id', auth()->user()->id)
+            ->whereNull('read_at')
+            ->with('company')
             ->latest()
             ->get();
 
@@ -41,8 +46,8 @@ class NotificationController extends Controller
         Request $request,
         string $notification
     ): JsonResponse {
-        $userNotification = $request->user()
-            ->notifications()
+        $userNotification = Notification::where('notifiable_type', auth()->user()?->getMorphClass())
+            ->where('notifiable_id', auth()->user()->id)
             ->where('id', $notification)
             ->firstOrFail();
 
@@ -56,8 +61,9 @@ class NotificationController extends Controller
 
     public function markAllAsRead(Request $request): JsonResponse
     {
-        $request->user()
-            ->unreadNotifications()
+        Notification::where('notifiable_type', auth()->user()?->getMorphClass())
+            ->where('notifiable_id', auth()->user()->id)
+            ->whereNull('read_at')
             ->update([
                 'read_at' => now(),
             ]);
@@ -72,8 +78,8 @@ class NotificationController extends Controller
         Request $request,
         string $notification
     ): JsonResponse {
-        $userNotification = $request->user()
-            ->notifications()
+        $userNotification = Notification::where('notifiable_type', auth()->user()?->getMorphClass())
+            ->where('notifiable_id', auth()->user()->id)
             ->where('id', $notification)
             ->firstOrFail();
 

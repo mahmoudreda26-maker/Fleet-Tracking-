@@ -3,19 +3,28 @@
 namespace App\Repositories;
 
 use App\Models\Location;
-
 use App\Models\Vehicle;
+use Illuminate\Pagination\CursorPaginator;
 
 class LocationRepository
 {
-    public function history(array $data)
+    public function history(array $data): \Illuminate\Pagination\CursorPaginator
     {
-        return Location::forVehicle($data['vehicle_id'])->forDate($data['date'])->oldest()->get();
+        $query = Location::forVehicle($data['vehicle_id'])
+            ->forDate($data['date'])
+            ->with('company')
+            ->orderBy('recorded_at', 'asc')
+            ->orderBy('id', 'asc');
+
+        $perPage = (int) ($data['per_page'] ?? 50);
+
+        return $query->cursorPaginate($perPage, ['*'], 'cursor', $data['cursor'] ?? null);
     }
 
     public function latest(Vehicle $vehicle): ?Location
     {
         return Location::where('vehicle_id', $vehicle->id)
+            ->with('company')
             ->orderByDesc('recorded_at')
             ->orderByDesc('id')
             ->first();
@@ -51,19 +60,23 @@ class LocationRepository
                             });
                     });
             })
+            ->with('company')
             ->get();
     }
 
-     public function findByClientUuid(string $clientUuid): ?Location
+    public function findByClientUuid(string $clientUuid, ?string $companyId = null): ?Location
     {
-        return Location::where('client_uuid', $clientUuid)->first();
+        $query = Location::where('client_uuid', $clientUuid);
+
+        if ($companyId !== null) {
+            $query->where('company_id', $companyId);
+        }
+
+        return $query->with('company')->first();
     }
 
     public function create(array $data): Location
     {
         return Location::create($data);
     }
-    
-
-    }
-
+}

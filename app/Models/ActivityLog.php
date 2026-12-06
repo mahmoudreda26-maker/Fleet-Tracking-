@@ -2,10 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Company;
+use App\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 
 class ActivityLog extends Model
 {
+    use HasFactory, BelongsToCompany, HasUuids;
     protected $fillable = [
         'user_id',
         'subject_type',
@@ -22,5 +28,10 @@ class ActivityLog extends Model
     public function subject()
     {
         return $this->morphTo();
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
     }
 }

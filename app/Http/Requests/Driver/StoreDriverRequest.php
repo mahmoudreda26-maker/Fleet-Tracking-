@@ -30,4 +30,12 @@ class StoreDriverRequest extends FormRequest
             'is_active' => ['required', 'boolean'],
         ];
     }
+
+    public function validate($keys = null)
+    {
+        $validated = parent::validated($keys);
+        unset($validated['company_id']);
+
+        return $validated;
+    }
 }

@@ -12,6 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('vehicles', function (Blueprint $table) {
+            $table->uuid('user_id')->nullable()->change();
             $table->unique('user_id');
         });
     }

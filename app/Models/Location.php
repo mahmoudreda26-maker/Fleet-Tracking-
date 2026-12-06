@@ -9,10 +9,12 @@ use App\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 
 class Location extends Model
 {
-    use BelongsToCompany;
+    use HasFactory, BelongsToCompany, HasUuids;
     
     protected $fillable = [
         'user_id',
@@ -24,6 +26,7 @@ class Location extends Model
         'speed',
         'accuracy',
         'heading',
+        'type',
         'recorded_at',
         'received_at',
     ];
@@ -44,7 +47,7 @@ class Location extends Model
 
     public function scopeForDate($query, $date)
     {
-        return $query->whereDate('created_at', $date);
+        return $query->whereDate('recorded_at', $date);
     }
     public function activityLogs(): MorphMany
     {
