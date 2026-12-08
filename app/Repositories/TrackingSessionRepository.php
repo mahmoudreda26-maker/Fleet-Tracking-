@@ -64,9 +64,27 @@ class TrackingSessionRepository
         return $session->fresh()->load('company');
     }
 
-    public function getAll(int $perPage = 50, ?string $cursor = null): CursorPaginator
+    public function getAll(int $perPage = 50, ?string $cursor = null, array $filters = []): CursorPaginator
     {
-        return TrackingSession::with(['driver', 'vehicle', 'company'])
+        $query = TrackingSession::with(['driver', 'vehicle', 'company']);
+
+        if (!empty($filters['from'])) {
+            $query->where('started_at', '>=', $filters['from']);
+        }
+        if (!empty($filters['to'])) {
+            $query->where('started_at', '<=', $filters['to']);
+        }
+        if (!empty($filters['driver_id'])) {
+            $query->where('driver_id', $filters['driver_id']);
+        }
+        if (!empty($filters['vehicle_id'])) {
+            $query->where('vehicle_id', $filters['vehicle_id']);
+        }
+        if (!empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        return $query
             ->orderBy('started_at', 'desc')
             ->orderBy('id', 'desc')
             ->cursorPaginate($perPage, ['*'], 'cursor', $cursor);

@@ -3,6 +3,8 @@
 namespace App\Repositories;
 
 use App\Models\Location;
+use App\Models\TrackingSession;
+use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Pagination\CursorPaginator;
 
@@ -10,10 +12,29 @@ class LocationRepository
 {
     public function history(array $data): \Illuminate\Pagination\CursorPaginator
     {
-        $query = Location::forVehicle($data['vehicle_id'])
-            ->forDate($data['date'])
-            ->with('company')
-            ->orderBy('recorded_at', 'asc')
+        $query = Location::query()->with('company');
+
+        if (!empty($data['vehicle_id'])) {
+            $query->where('vehicle_id', $data['vehicle_id']);
+        }
+        if (!empty($data['user_id'])) {
+            $query->where('user_id', $data['user_id']);
+        }
+        if (!empty($data['date'])) {
+            $query->forDate($data['date']);
+        }
+        if (!empty($data['from'])) {
+            $query->where('recorded_at', '>=', $data['from']);
+        }
+        if (!empty($data['to'])) {
+            $query->where('recorded_at', '<=', $data['to']);
+        }
+        if (!empty($data['session_id'])) {
+            $query->where('tracking_session_id', $data['session_id']);
+        }
+        
+
+        $query->orderBy('recorded_at', 'asc')
             ->orderBy('id', 'asc');
 
         $perPage = (int) ($data['per_page'] ?? 50);
@@ -78,5 +99,43 @@ class LocationRepository
     public function create(array $data): Location
     {
         return Location::create($data);
+    }
+    public function companyDriverExists(
+        string $driverId,
+        string $companyId
+    ): bool {
+        return User::where('id', $driverId)
+            ->where('company_id', $companyId)
+            ->where('role', 'driver')
+            ->exists();
+    }
+
+    public function companyVehicleExists(
+        string $vehicleId,
+        string $companyId
+    ): bool {
+        return Vehicle::where('id', $vehicleId)
+            ->where('company_id', $companyId)
+            ->exists();
+    }
+
+    public function companySessionExists(
+        string $sessionId,
+        string $companyId
+    ): bool {
+        return TrackingSession::where('id', $sessionId)
+            ->where('company_id', $companyId)
+            ->exists();
+    }
+
+    public function driverSessionExists(
+        string $sessionId,
+        string $driverId,
+        string $companyId
+    ): bool {
+        return TrackingSession::where('id', $sessionId)
+            ->where('driver_id', $driverId)
+            ->where('company_id', $companyId)
+            ->exists();
     }
 }

@@ -116,12 +116,16 @@ class TrackingSessionController extends Controller
 
     public function index(TrackingSessionIndexRequest $request): JsonResponse
     {
-        $perPage = (int) $request->validated('per_page') ?? 50;
+        $perPage = (int) ($request->validated('per_page') ?: 50);
         $cursor = $request->validated('cursor') ?? null;
+
+        $filters = $request->validated();
+        unset($filters['per_page'], $filters['cursor']);
 
         $sessions = $this->trackingSessionService->getAll(
             $perPage,
-            $cursor
+            $cursor,
+            $filters
         );
 
         return $this->cursorPaginated(

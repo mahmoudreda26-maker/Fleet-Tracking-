@@ -24,10 +24,14 @@ class VehicleController extends Controller
     }
 
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $vehicles = $this->vehicleService->getAllVehicles();
+        $validated = $request->validate([
+            'status' => ['nullable', 'string'],
+            'driver_id' => ['nullable', 'uuid'],
+        ]);
 
+        $vehicles = $this->vehicleService->getAllVehicles($validated);
 
         return $this->success(
             VehicleResource::collection($vehicles),

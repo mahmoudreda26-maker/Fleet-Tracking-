@@ -7,11 +7,16 @@ use Illuminate\Support\Facades\Hash;
 
 class DriverRepository
 {
-    public function getDrivers()
+    public function getDrivers(array $filters = [])
     {
-        return User::where('role', 'driver')
-            ->with(['vehicle', 'company'])
-            ->paginate(10);
+        $query = User::where('role', 'driver')
+            ->with(['vehicle', 'company']);
+
+        if (array_key_exists('is_active', $filters) && $filters['is_active'] !== null) {
+            $query->where('is_active', filter_var($filters['is_active'], FILTER_VALIDATE_BOOLEAN));
+        }
+
+        return $query->paginate(10);
     }
 
     public function getDriver(string $id)
@@ -23,7 +28,6 @@ class DriverRepository
 
     public function addDriver(array $data)
     {
-        $data['password'] = Hash::make($data['password']);
         $data['role'] = 'driver';
 
         return User::create([
@@ -39,7 +43,7 @@ class DriverRepository
     public function updateDriver(array $data, string $id)
     {
         if (isset($data['password'])) {
-            $data['password'] = Hash::make($data['password']);
+            $data['password'] = $data['password'];
         }
 
         $driver = User::where('role', 'driver')

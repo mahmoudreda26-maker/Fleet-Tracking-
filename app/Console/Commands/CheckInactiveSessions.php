@@ -154,9 +154,10 @@ class CheckInactiveSessions extends Command
 
         // إنهاء الجلسة تلقائياً
         try {
-            $this->trackingSessionService->end(
+            $this->trackingSessionService->endBySystem(
                 $session->id,
-                $session->driver
+                $session->started_at->copy()->addMinutes($timeoutMinutes),
+                'Auto-ended due to inactivity.'
             );
 
             // إرسال إشعار Auto-End لمديري الشركة
@@ -165,9 +166,16 @@ class CheckInactiveSessions extends Command
             }
 
             $this->info("Auto-ended session {$session->id} for company {$session->company_id} (driver: {$session->driver_id}).");
-        } catch (\Throwable $e) {
-            // الجلسة ربما تم إنهاؤها بواسطة عملية أخرى (Race Condition) - تجاهل بم安全
+        } catch (\App\Exceptions\ApiException $e) {
+            // الجلسة ربما تم إنهاؤها بواسطة عملية أخرى (Race Condition) - تجاهل
             $this->warn("Could not auto-end session {$session->id}: " . $e->getMessage());
+        } catch (\Throwable $e) {
+            // أخطاء غير متوقعة - يجب أن تظهر كأخطاء فعلية
+            $this->error("Unexpected error auto-ending session {$session->id}: " . $e->getMessage());
+            \Illuminate\Support\Facades\Log::error('CheckInactiveSessions unexpected error', [
+                'session_id' => $session->id,
+                'exception' => $e->getMessage(),
+            ]);
         }
     }
 }

@@ -9,7 +9,6 @@ use App\Models\LoginHistory;
 use App\Models\Notification;
 use App\Models\RefreshToken;
 use App\Models\Vehicle;
-use App\Traits\BelongsToCompany;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,8 +23,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, HasApiTokens, SoftDeletes
-     ,  BelongsToCompany, HasUuids;
+    use HasFactory, Notifiable, HasApiTokens, SoftDeletes, HasUuids;
 
     /**
      * The attributes that are mass assignable.

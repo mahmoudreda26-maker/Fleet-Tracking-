@@ -8,6 +8,7 @@ use App\Models\TrackingSession;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Repositories\TrackingSessionRepository;
+use App\Services\ActivityLogService;
 use App\Support\ApiErrorCode;
 use App\Exceptions\ApiException;
 use Illuminate\Pagination\CursorPaginator;
@@ -18,7 +19,8 @@ use Illuminate\Database\QueryException;
 class TrackingSessionService
 {
     public function __construct(
-        protected TrackingSessionRepository $trackingSessionRepository
+        protected TrackingSessionRepository $trackingSessionRepository,
+        protected ActivityLogService $activityLogService
     ) {}
 
     public function start(User $driver): TrackingSession
@@ -309,14 +311,102 @@ class TrackingSessionService
         });
     }
 
+    public function endBySystem(string $sessionId, \Carbon\Carbon $endedAt, string $reason): TrackingSession
+    {
+        $trackingSession = DB::transaction(function () use ($sessionId, $endedAt, $reason) {
+            // Lock driver row
+            $session = TrackingSession::where('id', $sessionId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $driver = User::where('id', $session->driver_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // Idempotency: if already completed, return existing
+            if ($session->status === 'completed') {
+                return $session->fresh()->load('company');
+            }
+
+            // Only end active sessions
+            if ($session->status !== 'active') {
+                throw ApiException::make(
+                    ApiErrorCode::SESSION_NOT_FOUND,
+                    'Tracking session is not active.'
+                );
+            }
+
+            $endRequestId = 'auto:' . $sessionId;
+
+            // Check global uniqueness of end_request_id (pre-check)
+            $existingSession = TrackingSession::where('end_request_id', $endRequestId)->first();
+            if ($existingSession && $existingSession->id !== $sessionId) {
+                throw ApiException::make(
+                    ApiErrorCode::SESSION_NOT_FOUND,
+                    'This end_request_id has already been used.'
+                );
+            }
+
+            // Lock vehicle row
+            $vehicle = Vehicle::whereKey($session->vehicle_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // End the session
+            $session->update([
+                'ended_at' => $endedAt,
+                'end_request_id' => $endRequestId,
+                'end_notification_sent' => false,
+                'status' => 'completed',
+            ]);
+
+            // Set vehicle to idle if no other active sessions
+            $activeSessionsOnVehicle = TrackingSession::where('vehicle_id', $vehicle->id)
+                ->where('status', 'active')
+                ->where('id', '!=', $session->id)
+                ->first();
+
+            if (!$activeSessionsOnVehicle) {
+                $vehicle->update([
+                    'status' => 'idle',
+                ]);
+            }
+
+            $endedSession = $session->fresh()->load('company');
+
+            // Write activity log
+            $this->activityLogService->log(
+                $driver,
+                $endedSession,
+                'auto_ended',
+                $reason,
+                null
+            );
+
+            return $endedSession;
+        });
+
+        event(new TrackingSessionEnded(
+            $trackingSession->id,
+            $trackingSession->company_id,
+            $trackingSession->driver_id,
+            $trackingSession->vehicle_id,
+            $trackingSession->status,
+            $trackingSession->started_at?->toISOString(),
+            $trackingSession->ended_at?->toISOString(),
+            $trackingSession->total_distance,
+        ));
+
+        return $trackingSession;
+    }
     public function active(User $driver): ?TrackingSession
     {
         return $this->trackingSessionRepository->active($driver);
     }
 
-    public function getAll(int $perPage = 50, ?string $cursor = null): CursorPaginator
+    public function getAll(int $perPage = 50, ?string $cursor = null, array $filters = []): CursorPaginator
     {
-        return $this->trackingSessionRepository->getAll($perPage, $cursor);
+        return $this->trackingSessionRepository->getAll($perPage, $cursor, $filters);
     }
 
     public function getLocations(

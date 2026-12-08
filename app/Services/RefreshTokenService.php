@@ -18,7 +18,7 @@ class RefreshTokenService
 
         RefreshToken::create([
             'user_id' => $user->id,
-            'token' => Hash::make($plainRefreshToken),
+            'token' => hash('sha256', $plainRefreshToken),
             'expires_at' => Carbon::now()->addDays(20),
             'revoked_at' => null,
         ]);
@@ -34,7 +34,7 @@ class RefreshTokenService
      */
     public function rotate(string $plainRefreshToken, ?User $lockedUser = null): array
     {
-        $hashed = Hash::make($plainRefreshToken);
+        $hashed = hash('sha256', $plainRefreshToken);
 
         // العثور على التوكن عبر الهاش
         $token = RefreshToken::where('token', $hashed)->first();
@@ -85,7 +85,7 @@ class RefreshTokenService
         $newPlain = Str::random(128);
         RefreshToken::create([
             'user_id' => $lockedUser->id,
-            'token' => Hash::make($newPlain),
+            'token' => hash('sha256', $newPlain),
             'parent_id' => $refreshTokenRecord->id,
             'expires_at' => Carbon::now()->addDays(20),
             'revoked_at' => null,

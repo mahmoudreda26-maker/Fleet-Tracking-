@@ -5,13 +5,15 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LocationHistoryRequest;
 use App\Http\Requests\LocationRequest;
+use App\Http\Requests\SyncLocationsRequest;
 use App\Http\Resources\LocationResource;
 use App\Http\Resources\TrackingResource;
+use App\Models\TrackingSession;
+use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\LocationService;
 use App\Services\TrackingService;
 use App\Traits\ApiResponse;
-use App\Http\Requests\SyncLocationsRequest;
 
 class LocationController extends Controller
 {
@@ -47,16 +49,10 @@ class LocationController extends Controller
         LocationHistoryRequest $request,
         LocationService $locationService
     ) {
-        $vehicle = $request->user()->vehicle;
-
-        abort_if(!$vehicle, 422, 'No vehicle assigned.');
-
-        $data = array_merge(
-            $request->validated(),
-            ['vehicle_id' => $vehicle->id]
+        $locations = $locationService->history(
+            $request->user(),
+            $request->validated()
         );
-
-        $locations = $locationService->history($data);
 
         return $this->cursorPaginated(
             $locations,
