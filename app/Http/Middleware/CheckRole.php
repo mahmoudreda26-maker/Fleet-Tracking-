@@ -14,17 +14,16 @@ class CheckRole
      * @param  Closure(Request): (Response)  $next
      */
    
-     public function handle(Request $request, Closure $next, string $role): Response
-        {
-        
-            if (!$request->user() || $request->user()->role !== $role) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Unauthorized. Only ' . $role . ' can access this resource.'
-                ], 403);
-            }
-
-            return $next($request);
+    public function handle(Request $request, Closure $next, string ...$roles): Response
+    {
+        if (!$request->user() || !in_array($request->user()->role, $roles, true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized.',
+            ], 403);
         }
+
+        return $next($request);
+    }
     
 }

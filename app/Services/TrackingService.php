@@ -34,7 +34,13 @@ class TrackingService
         $clientUuid = $data['client_uuid'] ?? null;
 
         try {
-            $location = DB::transaction(function () use ($user, $companyId, $data, $sessionId, $clientUuid) {
+            $location = DB::transaction(function () use (
+                $user,
+                $companyId,
+                $data,
+                $sessionId,
+                $clientUuid
+            ) {
                 // Lock Vehicle
                 $vehicle = Vehicle::where('user_id', $user->id)
                     ->where('company_id', $companyId)
@@ -58,7 +64,7 @@ class TrackingService
                         ->lockForUpdate()
                         ->firstOrFail();
 
-                    // التحقق من أن المركبة مرتبطة بهذه الجلسة
+                    // Validate vehicle ownership
                     if ($session->vehicle_id !== $vehicle->id) {
                         throw ApiException::make(
                             ApiErrorCode::SESSION_NOT_FOUND,
@@ -66,29 +72,41 @@ class TrackingService
                         );
                     }
 
-                    // التحقق من ملكية Tracking Instance إذا تم توفيرها
-                    $trackingInstanceId = $data['tracking_instance_id'] ?? null;
-                    if ($trackingInstanceId !== null && $session->tracking_instance_id !== null) {
-                        if ($session->tracking_instance_id !== $trackingInstanceId) {
+                    // Validate Tracking Instance using the session as source of truth
+                    if ($session->tracking_instance_id !== null) {
+                        $trackingInstanceId = $data['tracking_instance_id'] ?? null;
+                        $instanceSecret = $data['instance_secret'] ?? null;
+
+                        if (
+                            $trackingInstanceId === null ||
+                            (string) $session->tracking_instance_id !== (string) $trackingInstanceId
+                        ) {
                             throw ApiException::make(
                                 ApiErrorCode::SESSION_NOT_FOUND,
                                 'Tracking instance mismatch.'
                             );
                         }
-                        if (isset($data['instance_secret'])) {
-                            if (!$session->verifyInstanceSecret($data['instance_secret'])) {
-                                throw ApiException::make(
-                                    ApiErrorCode::SESSION_NOT_FOUND,
-                                    'Invalid instance secret.'
-                                );
-                            }
+
+                        if ($instanceSecret === null || $instanceSecret === '') {
+                            throw ApiException::make(
+                                ApiErrorCode::SESSION_NOT_FOUND,
+                                'Instance secret is required.'
+                            );
+                        }
+
+                        if (!$session->verifyInstanceSecret($instanceSecret)) {
+                            throw ApiException::make(
+                                ApiErrorCode::SESSION_NOT_FOUND,
+                                'Invalid instance secret.'
+                            );
                         }
                     }
 
-                    // إذا كانت الجلسة مكتملة، لا نحدث حالة المركبة
+                    // Do not update vehicle status for completed sessions
                     $isCompletedSession = $session->status === 'completed';
+
                 } else {
-                    // البحث عن الجلسة النشطة للسائق مع قفل (فقط الجلسات النشطة)
+                    // Find active session
                     $session = TrackingSession::where('driver_id', $user->id)
                         ->where('vehicle_id', $vehicle->id)
                         ->where('company_id', $companyId)
@@ -100,7 +118,7 @@ class TrackingService
                     $isCompletedSession = false;
                 }
 
-                // Idempotency: إذا تم توفير client_uuid والموقع موجود مسبقاً في نفس الشركة، أعده بدون بث
+                // Idempotency
                 if ($clientUuid !== null) {
                     $existingLocation = Location::where('client_uuid', $clientUuid)
                         ->where('company_id', $companyId)
@@ -130,9 +148,10 @@ class TrackingService
                     $locationData['client_uuid'] = $clientUuid;
                 }
 
+                $locationData['processing_status'] = Location::STATUS_PENDING;
+
                 $location = Location::create($locationData);
 
-                // لا نحدث حالة المركبة إذا كانت الجلسة مكتملة
                 if (!$isCompletedSession) {
                     $vehicle->update([
                         'status' => 'active',
@@ -141,8 +160,9 @@ class TrackingService
 
                 return $location;
             });
+
         } catch (QueryException $e) {
-            // معالجة Unique Constraint Violation للطلبات المتزامنة على client_uuid
+            // Handle concurrent duplicate client_uuid requests
             if ($clientUuid !== null && $this->isUniqueConstraintViolation($e)) {
                 $existingLocation = Location::where('client_uuid', $clientUuid)
                     ->where('company_id', $companyId)
@@ -181,6 +201,6 @@ class TrackingService
     {
         $errorCode = $e->errorInfo[1] ?? null;
 
-        return $errorCode === 1062; // MySQL Duplicate entry
+        return $errorCode === 1062;
     }
 }

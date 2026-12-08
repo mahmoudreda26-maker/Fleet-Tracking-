@@ -10,9 +10,9 @@ use Illuminate\Support\Facades\Auth;
 class VehicleService
 {
     public function __construct(protected ActivityLogService $activityLogService, protected VehicleRepository $vehicleRepository) {}
-    public function getAllVehicles()
+    public function getAllVehicles(array $filters = [])
     {
-        return $this->vehicleRepository->getAllVehicles();
+        return $this->vehicleRepository->getAllVehicles($filters);
     }
 
     public function createVehicle(array $data): Vehicle
@@ -108,8 +108,16 @@ class VehicleService
     }
 
 
-    public function getLiveLocations()
+    public function recordHeartbeatForUser($user): ?Vehicle
     {
-        return $this->vehicleRepository->getLiveLocations();
+        $vehicle = Vehicle::where('user_id', $user->id)->first();
+
+        if (!$vehicle) {
+            return null;
+        }
+
+        $vehicle->recordHeartbeat();
+
+        return $vehicle;
     }
 }

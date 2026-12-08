@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\NotificationResource;
-use App\Models\Notification;
+use App\Services\NotificationService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,13 +13,13 @@ class NotificationController extends Controller
 {
     use ApiResponse;
 
+    public function __construct(
+        protected NotificationService $notificationService
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
-        $notifications = Notification::where('notifiable_type', auth()->user()?->getMorphClass())
-            ->where('notifiable_id', auth()->user()->id)
-            ->with('company')
-            ->latest()
-            ->get();
+        $notifications = $this->notificationService->getForUser($request->user());
 
         return $this->success(
             NotificationResource::collection($notifications),
@@ -29,12 +29,7 @@ class NotificationController extends Controller
 
     public function unread(Request $request): JsonResponse
     {
-        $notifications = Notification::where('notifiable_type', auth()->user()?->getMorphClass())
-            ->where('notifiable_id', auth()->user()->id)
-            ->whereNull('read_at')
-            ->with('company')
-            ->latest()
-            ->get();
+        $notifications = $this->notificationService->getForUser($request->user(), true);
 
         return $this->success(
             NotificationResource::collection($notifications),
@@ -46,12 +41,11 @@ class NotificationController extends Controller
         Request $request,
         string $notification
     ): JsonResponse {
-        $userNotification = Notification::where('notifiable_type', auth()->user()?->getMorphClass())
-            ->where('notifiable_id', auth()->user()->id)
-            ->where('id', $notification)
-            ->firstOrFail();
+        $userNotification = $this->notificationService->markAsRead($request->user(), $notification);
 
-        $userNotification->markAsRead();
+        if (!$userNotification) {
+            return $this->error('Notification not found.', [], 404);
+        }
 
         return $this->success(
             new NotificationResource($userNotification),
@@ -61,12 +55,7 @@ class NotificationController extends Controller
 
     public function markAllAsRead(Request $request): JsonResponse
     {
-        Notification::where('notifiable_type', auth()->user()?->getMorphClass())
-            ->where('notifiable_id', auth()->user()->id)
-            ->whereNull('read_at')
-            ->update([
-                'read_at' => now(),
-            ]);
+        $this->notificationService->markAllAsRead($request->user());
 
         return $this->success(
             null,
@@ -78,12 +67,11 @@ class NotificationController extends Controller
         Request $request,
         string $notification
     ): JsonResponse {
-        $userNotification = Notification::where('notifiable_type', auth()->user()?->getMorphClass())
-            ->where('notifiable_id', auth()->user()->id)
-            ->where('id', $notification)
-            ->firstOrFail();
+        $deleted = $this->notificationService->delete($request->user(), $notification);
 
-        $userNotification->delete();
+        if (!$deleted) {
+            return $this->error('Notification not found.', [], 404);
+        }
 
         return $this->success(
             null,

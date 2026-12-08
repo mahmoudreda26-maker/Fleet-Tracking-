@@ -26,17 +26,21 @@ trait ApiResponse
     /*
      * Error Response
      */
+
     public function error(
         string $message = 'Error',
         $errors = [],
-        int $status = 400
+        int $status = 400,
+        ?string $code = null
     ): JsonResponse {
         return response()->json([
             'success' => false,
             'message' => $message,
+            'code' => $code,
             'errors' => $errors,
         ], $status);
     }
+
 
     /*
      * Length-Aware Paginated Response

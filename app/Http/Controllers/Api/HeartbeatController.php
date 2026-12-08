@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Vehicle;
+use App\Services\VehicleService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,12 +12,13 @@ class HeartbeatController extends Controller
 {
     use ApiResponse;
 
+    public function __construct(
+        protected VehicleService $vehicleService
+    ) {}
+
     public function __invoke(Request $request): JsonResponse
     {
-        $user = $request->user();
-
-        $vehicle = Vehicle::where('user_id', $user->id)
-            ->first();
+        $vehicle = $this->vehicleService->recordHeartbeatForUser($request->user());
 
         if (!$vehicle) {
             return $this->error(
@@ -26,8 +27,6 @@ class HeartbeatController extends Controller
                 404
             );
         }
-
-        $vehicle->recordHeartbeat();
 
         return $this->success([
             'vehicle_id' => $vehicle->id,

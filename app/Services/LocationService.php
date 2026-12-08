@@ -3,17 +3,18 @@
 namespace App\Services;
 
 use App\Company\CompanyContext;
+use App\Exceptions\ApiException;
+use App\Jobs\ProcessLocationJob;
 use App\Models\Location;
 use App\Models\TrackingSession;
-use App\Jobs\ProcessLocationJob;
+use App\Models\User;
 use App\Models\Vehicle;
 use App\Repositories\LocationRepository;
 use App\Repositories\TrackingSessionRepository;
 use App\Support\ApiErrorCode;
-use App\Exceptions\ApiException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Database\QueryException;
 
 class LocationService
 {
@@ -23,8 +24,85 @@ class LocationService
         protected CompanyContext $companyContext
     ) {}
 
-    public function history(array $data)
+    public function history(User $user, array $data)
     {
+        $companyId = $user->company_id;
+
+        if ($user->role === 'driver') {
+            // Driver can only see their own locations.
+            $data['user_id'] = $user->id;
+
+            unset(
+                $data['driver_id'],
+                $data['vehicle_id']
+            );
+
+            if (!empty($data['session_id'])) {
+                $sessionExists = $this->locationRepository
+                    ->driverSessionExists(
+                        $data['session_id'],
+                        $user->id,
+                        $companyId
+                    );
+
+                if (!$sessionExists) {
+                    throw ApiException::make(
+                        ApiErrorCode::SESSION_NOT_FOUND,
+                        'Tracking session not found.'
+                    );
+                }
+            }
+        } elseif ($user->role === 'manager') {
+
+            if (!empty($data['driver_id'])) {
+                $exists = $this->locationRepository
+                    ->companyDriverExists(
+                        $data['driver_id'],
+                        $companyId
+                    );
+
+                if (!$exists) {
+                    throw ApiException::make(
+                        ApiErrorCode::RECORD_NOT_FOUND,
+                        'Driver not found.'
+                    );
+                }
+
+                $data['user_id'] = $data['driver_id'];
+                unset($data['driver_id']);
+            }
+
+            if (!empty($data['vehicle_id'])) {
+                $exists = $this->locationRepository
+                    ->companyVehicleExists(
+                        $data['vehicle_id'],
+                        $companyId
+                    );
+
+                if (!$exists) {
+                    throw ApiException::make(
+                        ApiErrorCode::RECORD_NOT_FOUND,
+                        'Vehicle not found.'
+                    );
+                }
+            }
+
+            if (!empty($data['session_id'])) {
+                $exists = $this->locationRepository
+                    ->companySessionExists(
+                        $data['session_id'],
+                        $companyId
+                    );
+
+                if (!$exists) {
+                    throw ApiException::make(
+                        ApiErrorCode::SESSION_NOT_FOUND,
+                        'Tracking session not found.'
+                    );
+                }
+            }
+        }
+
         return $this->locationRepository->history($data);
     }
 
@@ -61,7 +139,7 @@ class LocationService
             try {
                 $clientUuid = $location['client_uuid'];
 
-                // Duplicate handling: التحقق من وجود الموقع مسبقاً عبر client_uuid ضمن نفس الشركة
+                // Duplicate handling
                 $existingLocation = $this->locationRepository
                     ->findByClientUuid($clientUuid, $companyId);
 
@@ -74,7 +152,7 @@ class LocationService
                     $location['recorded_at']
                 );
 
-                // معالجة الموقع داخل Transaction مع قفل الجلسة
+                // Process location inside transaction
                 $createdLocation = DB::transaction(function () use (
                     $location,
                     $recordedAt,
@@ -83,7 +161,6 @@ class LocationService
                     $user,
                     $vehicle
                 ) {
-                    // تحديد الجلسة: إذا تم إرسال session_id، التحقق من ملكيتها
                     $sessionId = $location['session_id'] ?? null;
 
                     if ($sessionId) {
@@ -96,7 +173,6 @@ class LocationService
                             );
                         }
                     } else {
-                        // البحث عن الجلسة النشطة التي تشمل recorded_at
                         $session = $this->trackingSessionRepository
                             ->findSessionForLocation(
                                 $user->id,
@@ -110,41 +186,51 @@ class LocationService
                         }
                     }
 
-                    // قفل الجلسة والتحقق من أنها نشطة أو مكتملة (إذا كان recorded_at ضمن فترة الرحلة)
+                    // Lock session and validate its status
                     $session = TrackingSession::where('id', $session->id)
                         ->where('driver_id', $user->id)
                         ->where('company_id', $companyId)
                         ->where(function ($query) use ($recordedAt) {
                             $query->where('status', 'active')
-                                  ->orWhere(function ($q) use ($recordedAt) {
-                                      $q->where('status', 'completed')
+                                ->orWhere(function ($q) use ($recordedAt) {
+                                    $q->where('status', 'completed')
                                         ->where('ended_at', '>=', $recordedAt);
-                                  });
+                                });
                         })
                         ->lockForUpdate()
                         ->firstOrFail();
 
-                    // التحقق من أن المركبة مرتبطة بهذه الجلسة
+                    // Validate vehicle ownership
                     if ($session->vehicle_id !== $vehicle->id) {
                         throw new \RuntimeException(
                             'Vehicle and tracking session mismatch.'
                         );
                     }
 
-                    // التحقق من ملكية Tracking Instance إذا تم توفيرها
-                    $trackingInstanceId = $location['tracking_instance_id'] ?? null;
-                    if ($trackingInstanceId !== null && $session->tracking_instance_id !== null) {
-                        if ($session->tracking_instance_id !== $trackingInstanceId) {
+                    // Validate Tracking Instance using the session as source of truth
+                    if ($session->tracking_instance_id !== null) {
+                        $trackingInstanceId = $location['tracking_instance_id'] ?? null;
+                        $instanceSecret = $location['instance_secret'] ?? null;
+
+                        if (
+                            $trackingInstanceId === null ||
+                            (string) $session->tracking_instance_id !== (string) $trackingInstanceId
+                        ) {
                             throw new \RuntimeException(
                                 'Tracking instance mismatch.'
                             );
                         }
-                        if (isset($location['instance_secret'])) {
-                            if (!$session->verifyInstanceSecret($location['instance_secret'])) {
-                                throw new \RuntimeException(
-                                    'Invalid instance secret.'
-                                );
-                            }
+
+                        if ($instanceSecret === null || $instanceSecret === '') {
+                            throw new \RuntimeException(
+                                'Instance secret is required.'
+                            );
+                        }
+
+                        if (!$session->verifyInstanceSecret($instanceSecret)) {
+                            throw new \RuntimeException(
+                                'Invalid instance secret.'
+                            );
                         }
                     }
 
@@ -164,14 +250,14 @@ class LocationService
                         'type' => $type,
                         'recorded_at' => $recordedAt,
                         'received_at' => now(),
+                        'processing_status' => Location::STATUS_PENDING,
                     ]);
                 });
 
-                // Dispatch job بعد نجاح الـ Transaction
+                // Dispatch job after transaction
                 try {
                     ProcessLocationJob::dispatch($createdLocation->id, $companyId);
                 } catch (\Throwable $e) {
-                    // إذا فشل Dispatch، لا نعطي العميل نجاحاً مضللاً
                     $failed[] = [
                         'client_uuid' => $clientUuid,
                         'reason' => 'Failed to queue location processing job.',
@@ -181,7 +267,6 @@ class LocationService
 
                 $successful[] = $createdLocation->client_uuid;
             } catch (\RuntimeException $e) {
-                // أخطاء التحقق من الجلسة أو烫لم 않وجد
                 $failed[] = [
                     'client_uuid' => $location['client_uuid'] ?? null,
                     'reason' => $e->getMessage(),
@@ -199,7 +284,7 @@ class LocationService
 
                 $failed[] = [
                     'client_uuid' => $location['client_uuid'] ?? null,
-                    'reason' => "Unable to sync this location.",
+                    'reason' => 'Unable to sync this location.',
                 ];
             }
         }
@@ -215,6 +300,6 @@ class LocationService
     {
         $errorCode = $e->errorInfo[1] ?? null;
 
-        return $errorCode === 1062; // MySQL Duplicate entry
+        return $errorCode === 1062;
     }
 }

@@ -15,6 +15,12 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 class Vehicle extends Model
 {
     use HasFactory, BelongsToCompany, HasUuids;
+
+    protected $casts = [
+        'last_heartbeat_at' => 'datetime',
+        'offline_notified_at' => 'datetime',
+        'is_offline' => 'boolean',
+    ];
     
     protected $fillable = [
         'user_id',

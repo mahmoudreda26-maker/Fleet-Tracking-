@@ -16,7 +16,12 @@ class TrackingSessionIndexRequest extends FormRequest
     {
         return [
             'cursor' => ['nullable', 'string'],
-            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'driver_id' => ['nullable', 'uuid'],
+            'vehicle_id' => ['nullable', 'uuid'],
+            'status' => ['nullable', 'string', 'in:active,completed'],
         ];
     }
 

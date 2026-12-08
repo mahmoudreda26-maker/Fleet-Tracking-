@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Http\Controllers\Api\ActivityLogController;
@@ -29,7 +28,10 @@ Route::prefix('auth')->group(function () {
 });
 
 
-// Manager Routes
+// Shared authenticated routes (Manager + Driver)
+Route::middleware(['auth:sanctum', 'ensure.company', 'role:manager,driver'])->group(function () {
+    Route::get('/locations/history', [LocationController::class, 'history']);
+});
 Route::middleware(['auth:sanctum', 'ensure.company', 'role:manager'])->group(function () {
 
     // Activity Logs
@@ -57,6 +59,7 @@ Route::middleware(['auth:sanctum', 'ensure.company', 'role:manager'])->group(fun
 
     Route::get('/vehicles/{vehicle}/latest-location', [LocationController::class, 'latest'])
         ->whereUuid('vehicle');
+
 
     // Login History
     Route::get('/login-history', [LoginHistoryController::class, 'index']);
@@ -93,7 +96,6 @@ Route::middleware(['auth:sanctum', 'ensure.company', 'role:driver'])->group(func
     // Locations
     Route::post('/locations', [LocationController::class, 'store'])
         ->middleware('throttle:location-submit');
-    Route::get('/locations/history', [LocationController::class, 'history']);
     Route::post('/locations/sync', [LocationController::class, 'sync'])
         ->middleware('throttle:location-sync');
 });

@@ -63,7 +63,7 @@ class AuthService
 
     public function refresh(string $refreshToken): array
     {
-        $hashed = Hash::make($refreshToken);
+        $hashed = hash('sha256', $refreshToken);
 
         // تحديد المستخدم المرتبط بالتوكن قبل الدخول في المعاملة
         $token = RefreshToken::where('token', $hashed)->first();
@@ -118,7 +118,7 @@ class AuthService
             $newPlain = Str::random(128);
             RefreshToken::create([
                 'user_id' => $lockedUser->id,
-                'token' => Hash::make($newPlain),
+                'token' => hash('sha256', $newPlain),
                 'parent_id' => $refreshTokenRecord->id,
                 'expires_at' => Carbon::now()->addDays(20),
                 'revoked_at' => null,

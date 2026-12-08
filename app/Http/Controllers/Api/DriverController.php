@@ -9,6 +9,7 @@ use App\Http\Resources\DriverResource;
 use App\Models\User;
 use App\Services\DriverService;
 use App\Traits\ApiResponse;
+use Illuminate\Http\Request;
 
 
 class DriverController extends Controller
@@ -18,9 +19,13 @@ class DriverController extends Controller
         private DriverService $driverService
     ) {}
 
-    public function index()
+    public function index(Request $request)
     {
-        $drivers = $this->driverService->getDrivers();
+        $validated = $request->validate([
+            'is_active' => ['nullable'],
+        ]);
+
+        $drivers = $this->driverService->getDrivers($validated);
         return $this->success(DriverResource::collection($drivers), 'Drivers fetched successfully', 200);
     }
 

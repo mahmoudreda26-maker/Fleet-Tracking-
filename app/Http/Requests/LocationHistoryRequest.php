@@ -15,10 +15,14 @@ class LocationHistoryRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'vehicle_id' => ['required', 'uuid', 'exists:vehicles,id'],
-            'date' => ['required', 'date'],
+            'vehicle_id' => ['nullable', 'uuid', 'exists:vehicles,id'],
+            'date' => ['nullable', 'date'],
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'session_id' => ['nullable', 'uuid'],
+            'driver_id' => ['nullable', 'uuid'],
             'cursor' => ['nullable', 'string'],
-            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
         ];
     }
 

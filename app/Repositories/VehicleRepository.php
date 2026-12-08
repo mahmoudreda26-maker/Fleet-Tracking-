@@ -6,11 +6,18 @@ use App\Models\Vehicle;
 
 class VehicleRepository
 {
-    public function getAllVehicles()
+    public function getAllVehicles(array $filters = [])
     {
-        return Vehicle::with(['driver', 'company'])
-            ->latest()
-            ->get();
+        $query = Vehicle::with(['driver', 'company']);
+
+        if (!empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+        if (!empty($filters['driver_id'])) {
+            $query->where('user_id', $filters['driver_id']);
+        }
+
+        return $query->latest()->get();
     }
 
     public function getVehicleById(string $id): ?Vehicle
