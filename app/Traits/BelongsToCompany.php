@@ -5,7 +5,7 @@ namespace App\Traits;
 use App\Company\CompanyContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Scope;
+
 
 trait BelongsToCompany
 {

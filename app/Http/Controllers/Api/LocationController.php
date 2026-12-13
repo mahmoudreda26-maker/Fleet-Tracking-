@@ -25,11 +25,6 @@ class LocationController extends Controller
     ) {
         $data = $request->validated();
 
-        // Ensure session_id is passed through even if not in validated (sometimes)
-        if (!isset($data['session_id'])) {
-            $data['session_id'] = $request->input('session_id');
-        }
-
         $location = $trackingService->updateAndBroadcastLocation(
             $request->user(),
             $data

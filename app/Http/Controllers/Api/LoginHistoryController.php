@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 
-use App\Services\LoginHistoryServiec;
+use App\Services\LoginHistoryService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,7 +14,7 @@ class LoginHistoryController extends Controller
     use ApiResponse;
 
 
-    public function index(LoginHistoryServiec $loginHistoryService)
+    public function index(LoginHistoryService $loginHistoryService)
     {
         $user = Auth::user();
 
@@ -26,7 +26,7 @@ class LoginHistoryController extends Controller
     }
 
 
-    public function store(Request $request, LoginHistoryServiec $loginHistoryService)
+    public function store(Request $request, LoginHistoryService $loginHistoryService)
     {
         $user = Auth::user();
 
@@ -40,7 +40,7 @@ class LoginHistoryController extends Controller
 
 
 
-    public function show( LoginHistoryServiec $loginHistoryService)
+    public function show( LoginHistoryService $loginHistoryService)
     {
         $user = Auth::user();
 
@@ -53,7 +53,7 @@ class LoginHistoryController extends Controller
 
 
 
-    public function update( LoginHistoryServiec $loginHistoryService)
+    public function update( LoginHistoryService $loginHistoryService)
     {
         $user = Auth::user();
 
@@ -65,7 +65,7 @@ class LoginHistoryController extends Controller
         );
     }
 
-    public function destroy(LoginHistoryServiec $loginHistoryService)
+    public function destroy(LoginHistoryService $loginHistoryService)
     {
         $deleted = $loginHistoryService->deleteOldHistory();
 

@@ -40,6 +40,12 @@ Route::middleware(['auth:sanctum', 'ensure.company', 'role:manager'])->group(fun
 
     // Drivers Management
     Route::apiResource('drivers', DriverController::class);
+    // Live Locations
+    Route::get('/vehicles/latest-locations', [LocationController::class, 'latestLocations']);
+
+    Route::get('/vehicles/{vehicle}/latest-location', [LocationController::class, 'latest'])
+        ->whereUuid('vehicle');
+
 
     // Vehicles Management
     Route::get('vehicles/live', [VehicleController::class, 'live']);
@@ -54,11 +60,6 @@ Route::middleware(['auth:sanctum', 'ensure.company', 'role:manager'])->group(fun
 
     Route::get('/tracking-sessions/{trackingSession}/locations', [TrackingSessionController::class, 'locations']);
 
-    // Live Locations
-    Route::get('/vehicles/latest-locations', [LocationController::class, 'latestLocations']);
-
-    Route::get('/vehicles/{vehicle}/latest-location', [LocationController::class, 'latest'])
-        ->whereUuid('vehicle');
 
 
     // Login History

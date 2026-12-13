@@ -23,6 +23,7 @@ class Location extends Model
     const STATUS_FAILED = 'failed';
 
     protected $fillable = [
+         'company_id',
         'user_id',
         'vehicle_id',
         'client_uuid',

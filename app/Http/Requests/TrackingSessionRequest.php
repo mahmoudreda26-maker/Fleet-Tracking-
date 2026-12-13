@@ -85,7 +85,7 @@ class TrackingSessionRequest extends FormRequest
         return $rules;
     }
 
-    public function validated($keys = null)
+    public function validatedData($keys = null)
     {
         $validated = parent::validated($keys);
         unset($validated['company_id']);

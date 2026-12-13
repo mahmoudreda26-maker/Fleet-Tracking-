@@ -3,11 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\AuthRefreshRequest;
 use App\Http\Requests\LoginRequest;
 use App\Http\Resources\UserResource;
 use App\Services\AuthService;
 use App\Services\FailedLoginAttemptService;
-use App\Services\LoginHistoryServiec;
+use App\Services\LoginHistoryService;
 use App\Services\RefreshTokenService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -22,7 +23,7 @@ class AuthController extends Controller
         LoginRequest $request,
         AuthService $authService,
         RefreshTokenService $refreshTokenService,
-        LoginHistoryServiec $loginHistoryServiec,
+        LoginHistoryService $loginHistoryServiec,
         FailedLoginAttemptService $failedLoginAttemptService
     ) {
         $data = $authService->login(
@@ -40,13 +41,9 @@ class AuthController extends Controller
         ], 'Login successful');
     }
 
-    public function refresh(Request $request, AuthService $authService): JsonResponse
+    public function refresh(AuthRefreshRequest $request, AuthService $authService): JsonResponse
     {
-        $request->validate([
-            'refresh_token' => ['required', 'string'],
-        ]);
-
-        $data = $authService->refresh($request->input('refresh_token'));
+        $data = $authService->refresh($request->validated('refresh_token'));
 
         return $this->success([
             'user' => new UserResource($data['user']),

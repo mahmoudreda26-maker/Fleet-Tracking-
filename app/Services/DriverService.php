@@ -9,9 +9,9 @@ use Illuminate\Support\Facades\Hash;
 class DriverService
 {
     public function __construct(protected ActivityLogService $activityLogService, protected DriverRepository $driverRepository) {}
-    public function getDrivers(array $filters = [])
+    public function getDrivers()
     {
-        return $this->driverRepository->getDrivers($filters);
+        return $this->driverRepository->getDrivers();
     }
     public function getDriver(string $id)
     {

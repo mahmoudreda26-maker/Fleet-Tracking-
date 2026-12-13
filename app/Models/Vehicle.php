@@ -23,6 +23,7 @@ class Vehicle extends Model
     ];
     
     protected $fillable = [
+         'company_id',
         'user_id',
         'plate_number',
         'model',

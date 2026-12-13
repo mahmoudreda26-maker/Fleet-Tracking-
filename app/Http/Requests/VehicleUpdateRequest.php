@@ -15,7 +15,7 @@ class VehicleUpdateRequest extends FormRequest
 
     public function rules(): array
     {
-        $vehicleId = $this->route('id');
+        $vehicleId = $this->route('vehicle');
 
         return [
             'plate_number' => ['sometimes', 'string', 'max:20', Rule::unique('vehicles', 'plate_number')->where('company_id', $this->user()?->company_id)->ignore($vehicleId)],
@@ -35,7 +35,7 @@ class VehicleUpdateRequest extends FormRequest
         ];
     }
 
-    public function validated($keys = null)
+    public function validatedData($keys = null)
     {
         $validated = parent::validated($keys);
         unset($validated['company_id']);

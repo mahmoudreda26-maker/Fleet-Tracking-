@@ -21,7 +21,7 @@ class AuthService
     public function login(
         array $credentials,
         RefreshTokenService $refreshTokenService,
-        LoginHistoryServiec $loginHistoryServiec,
+        LoginHistoryService $loginHistoryServiec,
         FailedLoginAttemptService $failedLoginAttemptService,
         Request $request,
     ) {

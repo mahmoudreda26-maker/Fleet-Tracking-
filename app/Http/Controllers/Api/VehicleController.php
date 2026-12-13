@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\VehicleAssignDriverRequest;
+use App\Http\Requests\VehicleIndexRequest;
 use App\Http\Requests\VehicleRequest;
 use App\Http\Requests\VehicleUpdateRequest;
 use App\Http\Resources\VehicleResource;
@@ -10,7 +12,6 @@ use App\Services\VehicleService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class VehicleController extends Controller
 {
@@ -24,12 +25,9 @@ class VehicleController extends Controller
     }
 
 
-    public function index(Request $request): JsonResponse
+    public function index(VehicleIndexRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'status' => ['nullable', 'string'],
-            'driver_id' => ['nullable', 'uuid'],
-        ]);
+        $validated = $request->validated();
 
         $vehicles = $this->vehicleService->getAllVehicles($validated);
 
@@ -43,8 +41,8 @@ class VehicleController extends Controller
     public function store(VehicleRequest $request): JsonResponse
     {
 
-        $vehicle = $this->vehicleService->createVehicle($request->validated());
-
+        $vehicle = $this->vehicleService->createVehicle($request->validatedData());
+          $vehicle->load('driver', 'company'); // Eager load the driver and company relationships
         return $this->success(
             new VehicleResource($vehicle),
             'Vehicle created successfully.',
@@ -72,13 +70,14 @@ class VehicleController extends Controller
     public function update(VehicleUpdateRequest $request, string $id): JsonResponse
     {
 
-        $updated = $this->vehicleService->updateVehicle($id, $request->validated());
+        $updated = $this->vehicleService->updateVehicle($id, $request->validatedData());
 
         if (!$updated) {
             return $this->error('Vehicle not found or update failed.', [], 404);
         }
 
         $vehicle = $this->vehicleService->getVehicleById($id);
+        $vehicle->load('driver', 'company');
         return $this->success(
             new VehicleResource($vehicle),
             'Vehicle updated successfully.'
@@ -98,17 +97,9 @@ class VehicleController extends Controller
     }
 
 
-    public function assignDriver(Request $request, string $id): JsonResponse
+    public function assignDriver(VehicleAssignDriverRequest $request, string $id): JsonResponse
     {
-        $request->validate([
-            'driver_id' => [
-                'nullable',
-                'string',
-                Rule::exists('users', 'id')->where('role', 'driver'),
-            ],
-        ]);
-
-        $assigned = $this->vehicleService->assignDriver($id, $request->driver_id);
+        $assigned = $this->vehicleService->assignDriver($id, $request->validated('driver_id'));
 
         if (!$assigned) {
             return $this->error('Vehicle not found.', [], 404);
@@ -126,7 +117,7 @@ class VehicleController extends Controller
     public function live(): JsonResponse
     {
         $liveVehicles = $this->vehicleService->getLiveLocations();
-
+         $liveVehicles->load('driver', 'company'); // Eager load the driver and company relationships
         return $this->success(
             VehicleResource::collection($liveVehicles),
             'Live locations retrieved successfully.'

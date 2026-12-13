@@ -2,13 +2,19 @@
 
 namespace App\Repositories;
 
+use App\Company\CompanyContext;
 use App\Models\Vehicle;
 
 class VehicleRepository
 {
+    public function __construct(protected CompanyContext $companyContext) {}
+
     public function getAllVehicles(array $filters = [])
     {
-        $query = Vehicle::with(['driver', 'company']);
+        $companyId = $this->companyContext->id();
+
+        $query = Vehicle::with(['driver', 'company'])
+            ->where('company_id', $companyId);
 
         if (!empty($filters['status'])) {
             $query->where('status', $filters['status']);
@@ -22,18 +28,26 @@ class VehicleRepository
 
     public function getVehicleById(string $id): ?Vehicle
     {
+        $companyId = $this->companyContext->id();
+
         return Vehicle::with(['driver', 'company'])
+            ->where('company_id', $companyId)
             ->find($id);
     }
 
     public function createVehicle(array $data): Vehicle
     {
+        $companyId = $this->companyContext->id();
+        $data['company_id'] = $companyId;
+
         return Vehicle::create($data);
     }
 
     public function updateVehicle(string $id, array $data): bool
     {
-        $vehicle = Vehicle::find($id);
+        $companyId = $this->companyContext->id();
+        $vehicle = Vehicle::where('company_id', $companyId)
+            ->find($id);
         if (!$vehicle) {
             return false;
         }
@@ -42,7 +56,9 @@ class VehicleRepository
 
     public function deleteVehicle(string $id): bool
     {
-        $vehicle = Vehicle::find($id);
+        $companyId = $this->companyContext->id();
+        $vehicle = Vehicle::where('company_id', $companyId)
+            ->find($id);
         if (!$vehicle) {
             return false;
         }
@@ -53,10 +69,24 @@ class VehicleRepository
         string $vehicleId,
         ?string $driverId
     ): ?Vehicle {
-        $vehicle = Vehicle::find($vehicleId);
+        $companyId = $this->companyContext->id();
+        $vehicle = Vehicle::where('company_id', $companyId)
+            ->find($vehicleId);
 
         if (!$vehicle) {
             return null;
+        }
+
+        // إذا تم تعيين سائق، التحقق من أنه ينتمي لنفس الشركة
+        if ($driverId !== null) {
+            $driverExists = \App\Models\User::where('id', $driverId)
+                ->where('company_id', $companyId)
+                ->where('role', 'driver')
+                ->exists();
+
+            if (!$driverExists) {
+                return null;
+            }
         }
 
         $vehicle->user_id = $driverId;
@@ -67,7 +97,10 @@ class VehicleRepository
 
     public function getLiveLocations()
     {
+        $companyId = $this->companyContext->id();
+
         return Vehicle::with(['driver', 'latestLocation'])
+            ->where('company_id', $companyId)
             ->where('status', 'active')
             ->get();
     }

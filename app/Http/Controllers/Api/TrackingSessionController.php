@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\TrackingSessionIndexRequest;
+use App\Http\Requests\TrackingSessionLocationsRequest;
 use App\Http\Requests\TrackingSessionRequest;
 use App\Http\Resources\TrackingLocationResource;
 use App\Http\Resources\TrackingResource;
@@ -138,13 +139,10 @@ class TrackingSessionController extends Controller
     }
 
     public function locations(
-        Request $request,
+        TrackingSessionLocationsRequest $request,
         TrackingSession $trackingSession
     ): JsonResponse {
-        $validated = $request->validate([
-            'cursor' => ['nullable', 'string'],
-            'limit' => ['nullable', 'integer', 'min:1', 'max:500'],
-        ]);
+        $validated = $request->validated();
 
         $limit = (int) ($validated['limit'] ?? 100);
 

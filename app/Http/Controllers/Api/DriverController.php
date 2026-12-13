@@ -19,21 +19,18 @@ class DriverController extends Controller
         private DriverService $driverService
     ) {}
 
-    public function index(Request $request)
+    public function index()
     {
-        $validated = $request->validate([
-            'is_active' => ['nullable'],
-        ]);
-
-        $drivers = $this->driverService->getDrivers($validated);
+        $drivers = $this->driverService->getDrivers();
         return $this->success(DriverResource::collection($drivers), 'Drivers fetched successfully', 200);
     }
 
     public function store(StoreDriverRequest $request)
     {
         $user = $this->driverService->addDriver(
-            $request->validated()
+            $request->validatedData()
         );
+        $user->load('company');
         return $this->success(new DriverResource($user),'Driver created successfully',201);
     }
     public function show(string $id)
@@ -45,9 +42,10 @@ class DriverController extends Controller
     public function update(UpdateDriverRequest  $request, string $id)
     {
         $driver = $this->driverService->updateDriver(
-            $request->validated(),
+            $request->validatedData(),
             $id
         );
+        $driver->load('company');
         return $this->success(new DriverResource($driver), 'Driver updated successfully', 200);
     }
 

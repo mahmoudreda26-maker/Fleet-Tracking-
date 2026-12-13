@@ -37,7 +37,7 @@ class UpdateDriverRequest extends FormRequest
         ];
     }
 
-    public function validate($keys = null)
+    public function validatedData($keys = null)
     {
         $validated = parent::validated($keys);
         unset($validated['company_id']);

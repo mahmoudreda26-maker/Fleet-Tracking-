@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Company\CompanyContext;
 use App\Events\VehicleAssigned;
 use App\Models\Vehicle;
 use App\Repositories\VehicleRepository;
@@ -9,7 +10,11 @@ use Illuminate\Support\Facades\Auth;
 
 class VehicleService
 {
-    public function __construct(protected ActivityLogService $activityLogService, protected VehicleRepository $vehicleRepository) {}
+    public function __construct(
+        protected ActivityLogService $activityLogService,
+        protected VehicleRepository $vehicleRepository,
+        protected CompanyContext $companyContext
+    ) {}
     public function getAllVehicles(array $filters = [])
     {
         return $this->vehicleRepository->getAllVehicles($filters);
@@ -110,7 +115,11 @@ class VehicleService
 
     public function recordHeartbeatForUser($user): ?Vehicle
     {
-        $vehicle = Vehicle::where('user_id', $user->id)->first();
+        $companyId = $this->companyContext->id();
+
+        $vehicle = Vehicle::where('user_id', $user->id)
+            ->where('company_id', $companyId)
+            ->first();
 
         if (!$vehicle) {
             return null;
@@ -119,5 +128,10 @@ class VehicleService
         $vehicle->recordHeartbeat();
 
         return $vehicle;
+    }
+
+    public function getLiveLocations()
+    {
+        return $this->vehicleRepository->getLiveLocations();
     }
 }

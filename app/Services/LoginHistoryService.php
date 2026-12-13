@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\Company\CompanyContext;
 use App\Models\LoginHistory;
 use App\Models\User;
 use Illuminate\Http\Request;
 
-class LoginHistoryServiec
+class LoginHistoryService
 {
+    public function __construct(protected CompanyContext $companyContext) {}
 
     public function store(User $user, Request $request)
     {
@@ -50,7 +52,14 @@ class LoginHistoryServiec
     }
     public function deleteOldHistory()
     {
-        return LoginHistory::where('login_at', '<', now()->subYear())
-            ->delete();
+        $companyId = $this->companyContext->id();
+
+        return LoginHistory::whereIn('user_id', function ($query) use ($companyId) {
+            $query->select('id')
+                ->from('users')
+                ->where('company_id', $companyId);
+        })
+        ->where('login_at', '<', now()->subYear())
+        ->delete();
     }
 }

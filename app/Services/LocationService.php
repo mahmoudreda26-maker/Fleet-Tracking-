@@ -24,12 +24,31 @@ class LocationService
         protected CompanyContext $companyContext
     ) {}
 
+    private function companyId(): string
+    {
+        $companyId = $this->companyContext->id();
+
+        if ($companyId === null) {
+            throw new \RuntimeException(
+                'Company context is required.'
+            );
+        }
+
+        return $companyId;
+    }
+
     public function history(User $user, array $data)
     {
-        $companyId = $user->company_id;
+        $companyId = $this->companyId();
+
+        if ((string) $user->company_id !== $companyId) {
+            throw ApiException::make(
+                ApiErrorCode::RECORD_NOT_FOUND,
+                'Record not found.'
+            );
+        }
 
         if ($user->role === 'driver') {
-            // Driver can only see their own locations.
             $data['user_id'] = $user->id;
 
             unset(
@@ -41,8 +60,7 @@ class LocationService
                 $sessionExists = $this->locationRepository
                     ->driverSessionExists(
                         $data['session_id'],
-                        $user->id,
-                        $companyId
+                        $user->id
                     );
 
                 if (!$sessionExists) {
@@ -56,10 +74,7 @@ class LocationService
 
             if (!empty($data['driver_id'])) {
                 $exists = $this->locationRepository
-                    ->companyDriverExists(
-                        $data['driver_id'],
-                        $companyId
-                    );
+                    ->companyDriverExists($data['driver_id']);
 
                 if (!$exists) {
                     throw ApiException::make(
@@ -69,15 +84,13 @@ class LocationService
                 }
 
                 $data['user_id'] = $data['driver_id'];
+
                 unset($data['driver_id']);
             }
 
             if (!empty($data['vehicle_id'])) {
                 $exists = $this->locationRepository
-                    ->companyVehicleExists(
-                        $data['vehicle_id'],
-                        $companyId
-                    );
+                    ->companyVehicleExists($data['vehicle_id']);
 
                 if (!$exists) {
                     throw ApiException::make(
@@ -89,10 +102,7 @@ class LocationService
 
             if (!empty($data['session_id'])) {
                 $exists = $this->locationRepository
-                    ->companySessionExists(
-                        $data['session_id'],
-                        $companyId
-                    );
+                    ->companySessionExists($data['session_id']);
 
                 if (!$exists) {
                     throw ApiException::make(
@@ -101,6 +111,11 @@ class LocationService
                     );
                 }
             }
+        } else {
+            throw ApiException::make(
+                ApiErrorCode::FORBIDDEN,
+                'You are not allowed to access location history.'
+            );
         }
 
         return $this->locationRepository->history($data);
@@ -122,10 +137,18 @@ class LocationService
         $alreadySynced = [];
         $failed = [];
 
-        $companyId = $this->companyContext->id();
+        $companyId = $this->companyId();
         $user = auth()->user();
 
-        $vehicle = Vehicle::where('user_id', $user->id)
+        if (!$user || (string) $user->company_id !== $companyId) {
+            throw ApiException::make(
+                ApiErrorCode::RECORD_NOT_FOUND,
+                'Record not found.'
+            );
+        }
+
+        $vehicle = Vehicle::query()
+            ->where('user_id', $user->id)
             ->where('company_id', $companyId)
             ->first();
 
@@ -136,12 +159,17 @@ class LocationService
         }
 
         foreach ($locations as $location) {
-            try {
-                $clientUuid = $location['client_uuid'];
+            $clientUuid = $location['client_uuid'] ?? null;
 
-                // Duplicate handling
+            try {
+                if (!$clientUuid) {
+                    throw new \RuntimeException(
+                        'Client UUID is required.'
+                    );
+                }
+
                 $existingLocation = $this->locationRepository
-                    ->findByClientUuid($clientUuid, $companyId);
+                    ->findByClientUuid($clientUuid);
 
                 if ($existingLocation) {
                     $alreadySynced[] = $clientUuid;
@@ -152,7 +180,6 @@ class LocationService
                     $location['recorded_at']
                 );
 
-                // Process location inside transaction
                 $createdLocation = DB::transaction(function () use (
                     $location,
                     $recordedAt,
@@ -165,9 +192,15 @@ class LocationService
 
                     if ($sessionId) {
                         $session = $this->trackingSessionRepository
-                            ->findByIdAndDriver($sessionId, $user->id);
+                            ->findByIdAndDriver(
+                                $sessionId,
+                                $user->id
+                            );
 
-                        if (!$session || (string) $session->company_id !== $companyId) {
+                        if (
+                            !$session ||
+                            (string) $session->company_id !== $companyId
+                        ) {
                             throw new \RuntimeException(
                                 'No valid tracking session for this driver and company.'
                             );
@@ -179,15 +212,18 @@ class LocationService
                                 $recordedAt->format('Y-m-d H:i:s')
                             );
 
-                        if (!$session || (string) $session->company_id !== $companyId) {
+                        if (
+                            !$session ||
+                            (string) $session->company_id !== $companyId
+                        ) {
                             throw new \RuntimeException(
                                 'No valid tracking session for recorded_at.'
                             );
                         }
                     }
 
-                    // Lock session and validate its status
-                    $session = TrackingSession::where('id', $session->id)
+                    $session = TrackingSession::query()
+                        ->where('id', $session->id)
                         ->where('driver_id', $user->id)
                         ->where('company_id', $companyId)
                         ->where(function ($query) use ($recordedAt) {
@@ -200,28 +236,30 @@ class LocationService
                         ->lockForUpdate()
                         ->firstOrFail();
 
-                    // Validate vehicle ownership
-                    if ($session->vehicle_id !== $vehicle->id) {
+                    if ((string) $session->vehicle_id !== (string) $vehicle->id) {
                         throw new \RuntimeException(
                             'Vehicle and tracking session mismatch.'
                         );
                     }
 
-                    // Validate Tracking Instance using the session as source of truth
                     if ($session->tracking_instance_id !== null) {
-                        $trackingInstanceId = $location['tracking_instance_id'] ?? null;
-                        $instanceSecret = $location['instance_secret'] ?? null;
+                        $trackingInstanceId =
+                            $location['tracking_instance_id'] ?? null;
+
+                        $instanceSecret =
+                            $location['instance_secret'] ?? null;
 
                         if (
                             $trackingInstanceId === null ||
-                            (string) $session->tracking_instance_id !== (string) $trackingInstanceId
+                            (string) $session->tracking_instance_id !==
+                            (string) $trackingInstanceId
                         ) {
                             throw new \RuntimeException(
                                 'Tracking instance mismatch.'
                             );
                         }
 
-                        if ($instanceSecret === null || $instanceSecret === '') {
+                        if (!$instanceSecret) {
                             throw new \RuntimeException(
                                 'Instance secret is required.'
                             );
@@ -237,7 +275,6 @@ class LocationService
                     $type = $location['type'] ?? 'normal';
 
                     return $this->locationRepository->create([
-                        'company_id' => $companyId,
                         'user_id' => $user->id,
                         'vehicle_id' => $vehicle->id,
                         'tracking_session_id' => $session->id,
@@ -254,27 +291,35 @@ class LocationService
                     ]);
                 });
 
-                // Dispatch job after transaction
                 try {
-                    ProcessLocationJob::dispatch($createdLocation->id, $companyId);
+                    ProcessLocationJob::dispatch(
+                        $createdLocation->id,
+                        $companyId
+                    );
                 } catch (\Throwable $e) {
                     $failed[] = [
                         'client_uuid' => $clientUuid,
                         'reason' => 'Failed to queue location processing job.',
                     ];
+
                     continue;
                 }
 
                 $successful[] = $createdLocation->client_uuid;
+
             } catch (\RuntimeException $e) {
                 $failed[] = [
-                    'client_uuid' => $location['client_uuid'] ?? null,
+                    'client_uuid' => $clientUuid,
                     'reason' => $e->getMessage(),
                 ];
+
             } catch (\Throwable $e) {
-                if ($e instanceof QueryException && $this->isUniqueConstraintViolation($e)) {
+                if (
+                    $e instanceof QueryException &&
+                    $this->isUniqueConstraintViolation($e)
+                ) {
                     $existingLocation = $this->locationRepository
-                        ->findByClientUuid($clientUuid, $companyId);
+                        ->findByClientUuid($clientUuid);
 
                     if ($existingLocation) {
                         $alreadySynced[] = $clientUuid;
@@ -283,7 +328,7 @@ class LocationService
                 }
 
                 $failed[] = [
-                    'client_uuid' => $location['client_uuid'] ?? null,
+                    'client_uuid' => $clientUuid,
                     'reason' => 'Unable to sync this location.',
                 ];
             }
